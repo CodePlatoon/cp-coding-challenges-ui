@@ -20,6 +20,8 @@ All requests go through the shared axios instance in `src/api/axios.js`.
 | POST | `/api/challenges/:id/run/` | `ChallengePage` | `{ submission }` | `{ passed, stdout, stderr }` |
 | PATCH | `/api/user/complete/` | `CongratsPage` | — | — (status only) |
 
+After a successful password reset the server blacklists the user's refresh tokens. Other sessions keep working until their access token expires (up to 60 minutes); their next `/api/auth/refresh/` returns 401 and the interceptor clears the tokens and redirects to `/auth` (see [authentication.md](authentication.md)). `/api/auth/register/` ignores the `Authorization` header.
+
 The refresh call uses bare `axios` (not the configured instance) so it bypasses the interceptors.
 
 ## Who calls what

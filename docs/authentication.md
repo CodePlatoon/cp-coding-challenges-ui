@@ -72,6 +72,16 @@ sequenceDiagram
 
 The modal never shows anything account-specific. On success the reset page calls `logout()` so any existing session is cleared before the redirect to `/auth`.
 
+### Effect on other sessions
+
+A successful reset makes the server blacklist all of the user's refresh tokens. The client does nothing special for other browsers or devices:
+
+- Their access token keeps working until it expires (at most 60 minutes).
+- Their next call to `/api/auth/refresh/` returns 401, so the axios interceptor clears both tokens and sends the browser to `/auth`.
+- In the browser that completes the reset, `ResetPasswordPage` calls `logout()` first, so its own old tokens are cleared immediately.
+
+`POST /api/auth/register/` ignores the `Authorization` header, so a stale Bearer token left in storage no longer makes sign-up fail with a 401.
+
 ## Token handling in axios (`src/api/axios.js`)
 
 - **Request interceptor:** reads `access_token` from `localStorage` on every request and sets `Authorization: Bearer <token>`.
@@ -110,6 +120,7 @@ sequenceDiagram
 
 ## Caveats
 
+- After a password reset, other signed-in sessions are not signed out instantly: they stay usable until their access token expires (up to 60 minutes), then fail on refresh and are redirected to `/auth`.
 - The refresh and forced-redirect paths update `localStorage` directly and use `window.location.href`, so `AuthContext` state is reset by the full page load rather than by calling `logout()`.
 - Tokens in `localStorage` are readable by any script on the page; keep third-party scripts minimal.
 - `logout()` exists in the context but no component currently calls it.
