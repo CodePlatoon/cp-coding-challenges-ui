@@ -1,6 +1,6 @@
 import Editor from '@monaco-editor/react';
 
-export default function EditorPane({ value, onChange }) {
+export default function EditorPane({ value, onChange, onMount }) {
   return (
     <Editor
       height="100%"
@@ -8,6 +8,7 @@ export default function EditorPane({ value, onChange }) {
       theme="vs-dark"
       value={value}
       onChange={onChange}
+      onMount={onMount}
       options={{
         fontSize: 14,
         minimap: { enabled: false },

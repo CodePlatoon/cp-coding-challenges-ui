@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { getErrorMessage } from '../api/errors';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import {
   inputStyle, labelStyle, linkButtonStyle, cardStyle, headingStyle, subheadingStyle,
@@ -53,11 +54,7 @@ export default function AuthPage() {
       login(data.access, data.refresh);
       navigate('/welcome', { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.detail
-        || err.response?.data?.email?.[0]
-        || err.response?.data?.password?.[0]
-        || 'Something went wrong. Please try again.';
-      setError(msg);
+      setError(getErrorMessage(err, 'Something went wrong. Please try again.'));
     } finally {
       setLoading(false);
     }

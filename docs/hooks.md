@@ -25,28 +25,7 @@ stateDiagram-v2
     Loaded --> Loaded: updateChallenge(id, updates)
 ```
 
-Each `ChallengePage` mount creates its own copy of this state, so navigating between challenges refetches.
-
-## useDebounce
-
-```js
-const debounced = useDebounce(value, delay = 1000);
-```
-
-Returns `value` after it has stopped changing for `delay` ms. Each change resets a timer; the timer is cleared on unmount. `ChallengePage` uses it to throttle autosave to one request per second of idle typing.
-
-```mermaid
-sequenceDiagram
-    participant U as Typing
-    participant H as useDebounce
-    participant S as Save effect
-    U->>H: value = "a"
-    U->>H: value = "ab" (timer reset)
-    U->>H: value = "abc" (timer reset)
-    Note over H: 1000ms with no change
-    H-->>S: debounced = "abc"
-    S->>S: PATCH save
-```
+Each `ChallengePage` mount creates its own copy of this state. Navigating between `/challenges/:id` params does not remount the page, so it does not refetch; `ChallengePage` instead keeps the cache current with `updateChallenge(id, { submission })` after each save or run response, and `{ passed: true }` after a pass. Only a fresh mount (for example from `/welcome`) refetches. A 429 is stored as the friendly `getErrorMessage` text.
 
 ## useAuth
 

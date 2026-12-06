@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { getErrorMessage, isThrottled } from '../api/errors';
 import {
   inputStyle, labelStyle, linkButtonStyle, cardStyle, headingStyle, subheadingStyle, errorBannerStyle,
 } from './authStyles';
@@ -39,8 +40,10 @@ export default function ResetPasswordPage() {
         setLinkInvalid(true);
       } else {
         setError(
-          (err.response?.status === 400 && (data?.password?.[0] || data?.uid?.[0]))
-          || 'Something went wrong. Please try again.'
+          isThrottled(err)
+            ? getErrorMessage(err)
+            : (err.response?.status === 400 && (data?.password?.[0] || data?.uid?.[0]))
+              || 'Something went wrong. Please try again.'
         );
       }
     } finally {

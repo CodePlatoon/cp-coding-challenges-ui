@@ -5,6 +5,8 @@
   --color-blue: #003049;
   --color-stealth: #DAD9D9;
   --color-teal: #3B7F82;
+  --color-amber: #E6A23C;
+  --color-danger: #F44336;
 
   --font-body: 'Open Sans', sans-serif;
   --font-heading: Tahoma, 'Tahoma Bold', sans-serif;
@@ -99,24 +101,10 @@ a:hover {
   text-decoration: underline;
 }
 
-/* Responsive: challenge page left pane collapses on mobile */
-@media (max-width: 768px) {
-  .challenge-split {
-    flex-direction: column !important;
-  }
-
-  .challenge-left-pane {
-    width: 100% !important;
-    min-width: unset !important;
-    height: 40vh;
-    border-right: none !important;
-    border-bottom: 2px solid var(--color-green);
-  }
-
-  .challenge-right-pane {
-    flex: 1;
-    min-height: 60vh;
-  }
+/* Challenge page outer container: dvh keeps mobile browser toolbars from cutting off the bottom */
+.challenge-page {
+  height: 100vh;
+  height: 100dvh;
 }
 
 /* Auth page hero panel */
@@ -157,7 +145,54 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(59, 127, 130, 0.15);
 }
 
+/* Slim hint under the mobile tabs while Run is gated; mobile only */
+.mobile-run-hint {
+  display: none;
+  padding: 0.3rem 1rem;
+  background: var(--color-blue);
+  color: var(--color-amber);
+  font-size: 0.75rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* Responsive (single block): toolbar, leave modal, auth, challenge tabs */
 @media (max-width: 768px) {
+  .toolbar-hint,
+  .toolbar-brand {
+    display: none !important;
+  }
+
+  /* Visually hidden but still read by screen readers inside role="status" */
+  .toolbar-status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .leave-modal-card {
+    padding: 1.5rem !important;
+  }
+
+  .leave-modal-actions {
+    flex-direction: column !important;
+  }
+
+  .leave-modal-actions button {
+    width: 100%;
+  }
+
+  .toolbar-actions {
+    margin-left: auto;
+    gap: 0.5rem !important;
+  }
+
   /* Auth page */
   .auth-hero {
     display: none !important;
@@ -167,9 +202,13 @@ input:focus {
     display: block !important;
   }
 
-  /* Challenge page mobile layout */
+  /* Challenge page: tabs show one pane at a time, the visible pane fills the space below them */
   .mobile-tabs {
     display: flex;
+  }
+
+  .mobile-run-hint {
+    display: block;
   }
 
   .mobile-hidden {
@@ -180,16 +219,14 @@ input:focus {
     flex-direction: column !important;
   }
 
-  .challenge-left-pane {
-    width: 100% !important;
-    min-width: unset !important;
-    height: 45vh;
-    border-right: none !important;
-    border-bottom: 2px solid var(--color-green);
-  }
-
+  .challenge-left-pane,
   .challenge-right-pane {
-    flex: 1;
-    min-height: 55vh;
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    border-right: none !important;
+    border-bottom: none !important;
   }
 }

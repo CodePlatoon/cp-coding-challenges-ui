@@ -101,7 +101,7 @@ A successful reset makes the server blacklist all of the user's refresh tokens. 
   - Requests to URLs containing `/api/auth/` are never retried (avoids loops on bad login credentials).
   - Each request is retried at most once (`_retry` flag).
   - While a refresh is in flight, other 401'd requests are queued in `failedQueue` and replayed with the new token once it arrives.
-  - If there is no refresh token, or refreshing fails, both tokens are removed and the browser is sent to `/auth` via `window.location.href`.
+  - If there is no refresh token, or refreshing fails, both tokens are removed and the browser is sent to `/auth` via `window.location.href`. Exception: if the refresh call returns 429 (throttled), the tokens are kept, there is no redirect, and the queued requests are rejected with the 429 error so the page can show the throttle message.
 
 ```mermaid
 sequenceDiagram

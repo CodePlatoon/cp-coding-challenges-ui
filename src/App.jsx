@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthPage from './pages/AuthPage';
@@ -12,20 +12,23 @@ function RootRedirect() {
   return isAuthenticated ? <Navigate to="/welcome" replace /> : <Navigate to="/auth" replace />;
 }
 
+// Data router (needed for useBlocker). Route elements render inside RouterProvider,
+// which main.jsx mounts under AuthProvider, so useAuth keeps working.
+const router = createBrowserRouter([
+  { path: '/', element: <RootRedirect /> },
+  { path: '/auth', element: <AuthPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      { path: '/welcome', element: <WelcomePage /> },
+      { path: '/challenges/:id', element: <ChallengePage /> },
+      { path: '/complete', element: <CongratsPage /> },
+    ],
+  },
+  { path: '*', element: <Navigate to="/" replace /> },
+]);
+
 export default function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<RootRedirect />} />
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path="/welcome" element={<WelcomePage />} />
-          <Route path="/challenges/:id" element={<ChallengePage />} />
-          <Route path="/complete" element={<CongratsPage />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
-  );
+  return <RouterProvider router={router} />;
 }

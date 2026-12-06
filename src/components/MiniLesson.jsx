@@ -6,6 +6,7 @@ export default function MiniLesson({ content }) {
 
     while (i < lines.length) {
       const line = lines[i];
+      const start = i; // block's own start index: stable, unique key (i advances inside the block loops)
 
       // Fenced code block
       if (line.trim().startsWith('```')) {
@@ -16,12 +17,15 @@ export default function MiniLesson({ content }) {
           i++;
         }
         result.push(
-          <pre key={i} style={{
+          <pre key={`code-${start}`} style={{
             background: '#1a1a2e',
             color: '#a8d8a8',
             padding: '1rem',
             borderRadius: '3px',
             overflowX: 'auto',
+            maxWidth: '100%',
+            whiteSpace: 'pre',
+            overflowWrap: 'normal',
             fontSize: '0.85rem',
             margin: '0.75rem 0',
             lineHeight: 1.6,
@@ -37,7 +41,7 @@ export default function MiniLesson({ content }) {
       // H1
       if (line.startsWith('# ')) {
         result.push(
-          <h2 key={i} style={{
+          <h2 key={`h1-${start}`} style={{
             fontFamily: 'var(--font-heading)',
             fontSize: '1.25rem',
             color: 'var(--color-blue)',
@@ -55,7 +59,7 @@ export default function MiniLesson({ content }) {
       // H2
       if (line.startsWith('## ')) {
         result.push(
-          <h3 key={i} style={{
+          <h3 key={`h2-${start}`} style={{
             fontFamily: 'var(--font-heading)',
             fontSize: '1rem',
             color: 'var(--color-blue)',
@@ -78,7 +82,7 @@ export default function MiniLesson({ content }) {
         }
         const rows = tableLines.filter(r => !r.match(/^\|[-| :]+\|$/));
         result.push(
-          <div key={i} style={{ overflowX: 'auto', margin: '0.75rem 0' }}>
+          <div key={`table-${start}`} style={{ overflowX: 'auto', margin: '0.75rem 0' }}>
             <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.875rem' }}>
               <tbody>
                 {rows.map((row, ri) => (
@@ -110,14 +114,14 @@ export default function MiniLesson({ content }) {
 
       // Empty line
       if (line.trim() === '') {
-        result.push(<div key={i} style={{ height: '0.5rem' }} />);
+        result.push(<div key={`gap-${start}`} style={{ height: '0.5rem' }} />);
         i++;
         continue;
       }
 
       // Regular paragraph with inline formatting
       result.push(
-        <p key={i} style={{ margin: '0.25rem 0', lineHeight: 1.75 }}>
+        <p key={`p-${start}`} style={{ margin: '0.25rem 0', lineHeight: 1.75 }}>
           {inlineFormat(line)}
         </p>
       );
@@ -128,7 +132,7 @@ export default function MiniLesson({ content }) {
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       {/* Mission Briefing header */}
       <div style={{
         padding: '0.5rem 1.25rem',
@@ -155,7 +159,11 @@ export default function MiniLesson({ content }) {
       {/* Scrollable content */}
       <div style={{
         flex: 1,
+        minHeight: 0,
+        minWidth: 0,
         overflowY: 'auto',
+        overflowX: 'hidden',
+        overflowWrap: 'anywhere',
         padding: '1.5rem',
         fontFamily: 'var(--font-body)',
         fontSize: '0.95rem',

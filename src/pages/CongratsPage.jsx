@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
+import { getErrorMessage, isThrottled } from '../api/errors';
 import Loader from '../components/Loader';
 
 const OBJECTIVES = [
@@ -15,6 +16,7 @@ export default function CongratsPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     api.get('/api/challenges/')
@@ -25,7 +27,11 @@ export default function CongratsPage() {
           navigate(`/challenges/${firstIncomplete.id}`, { replace: true });
         }
       })
-      .catch(() => navigate('/auth', { replace: true }))
+      .catch((err) => {
+        // Throttled: tokens are still valid, so show the wait message instead of bouncing via /auth.
+        if (isThrottled(err)) setLoadError(getErrorMessage(err));
+        else navigate('/auth', { replace: true });
+      })
       .finally(() => setLoading(false));
   }, [navigate]);
 
@@ -46,6 +52,26 @@ export default function CongratsPage() {
   };
 
   if (loading) return <Loader />;
+
+  if (loadError) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '1rem',
+        padding: '2rem',
+        textAlign: 'center',
+        background: 'var(--color-blue)',
+        color: '#fff',
+      }}>
+        <div role="alert" style={{ maxWidth: 400, lineHeight: 1.5, color: 'var(--color-amber)' }}>{loadError}</div>
+        <button className="btn-primary" onClick={() => window.location.reload()}>Try again</button>
+      </div>
+    );
+  }
 
   return (
     <div style={{

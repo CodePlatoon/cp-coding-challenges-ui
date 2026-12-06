@@ -1,6 +1,6 @@
 # Routing
 
-Routing is defined entirely in `src/App.jsx` using `react-router-dom` (`BrowserRouter`).
+Routing is defined entirely in `src/App.jsx` using `react-router-dom` v7's data router: `createBrowserRouter` builds the route objects at module level and `App` renders `<RouterProvider>`. The data router is required for `useBlocker` (unsaved-changes guard in `ChallengePage`). `AuthProvider` still wraps `App` in `main.jsx`, so `RootRedirect` and `ProtectedRoute` can call `useAuth`.
 
 ## Route table
 

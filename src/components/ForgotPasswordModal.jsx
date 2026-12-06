@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../api/axios';
+import { getErrorMessage, isThrottled } from '../api/errors';
 import {
   inputStyle, labelStyle, linkButtonStyle, cardStyle, headingStyle, subheadingStyle, errorBannerStyle,
 } from '../pages/authStyles';
@@ -76,8 +77,9 @@ function ModalContent({ onClose }) {
       await api.post('/api/auth/password-reset/', { email });
       setSent(true);
     } catch (err) {
+      // A 429 stays in the form state with the throttle message; only a 200 shows "check your inbox".
       const fieldError = err.response?.status === 400 && err.response?.data?.email?.[0];
-      setError(fieldError || 'Something went wrong. Please try again.');
+      setError(isThrottled(err) ? getErrorMessage(err) : (fieldError || 'Something went wrong. Please try again.'));
     } finally {
       setLoading(false);
     }

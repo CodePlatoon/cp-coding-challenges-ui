@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { useChallenges } from '../hooks/useChallenges';
-import { useDebounce } from '../hooks/useDebounce';
 import ProgressBar from '../components/ProgressBar';
 import MiniLesson from '../components/MiniLesson';
 import EditorPane from '../components/EditorPane';
 import Loader from '../components/Loader';
+import UnsavedChangesModal from '../components/UnsavedChangesModal';
 import api from '../api/axios';
+import { getErrorMessage, getRetryAfterSeconds, isThrottled, waitMessage } from '../api/errors';
 
 export default function ChallengePage() {
   const { id } = useParams();
@@ -14,16 +15,32 @@ export default function ChallengePage() {
   const { challenges, loading, error, updateChallenge } = useChallenges();
 
   const [code, setCode] = useState('');
-  const [saveStatus, setSaveStatus] = useState(''); // '' | 'saving' | 'saved'
+  const [savedCode, setSavedCode] = useState(''); // last code the server confirmed
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [runLoading, setRunLoading] = useState(false);
   const [runResult, setRunResult] = useState(null); // { passed, stdout, stderr }
+  const [runNotice, setRunNotice] = useState(null); // { title, until (ms) | null } for a 429; not a failed result
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
+  const [noticeNow, setNoticeNow] = useState(() => Date.now());
+  const [lastRunCode, setLastRunCode] = useState(null); // last code that got a run response
   const [mobileTab, setMobileTab] = useState('lesson');
 
-  const debouncedCode = useDebounce(code, 1000);
-
   const seededIdRef = useRef(null);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const blockerRef = useRef(null); // latest blocker, so a stale proceed() can't fire after Stay
+  const saveRef = useRef(null); // always points at the latest handleSave (Monaco command)
 
   const current = challenges.find(sc => sc.id === id);
+
+  const dirty = code !== savedCode;
+  const runBlocked = lastRunCode !== null && code === lastRunCode;
 
   useEffect(() => {
     if (!loading && challenges.length > 0 && !current) {
@@ -32,51 +49,124 @@ export default function ChallengePage() {
     }
   }, [loading, challenges, current, navigate]);
 
+  // Block real location changes away from this path while there are unsaved edits (Back/Forward,
+  // Next, links, another /challenges/:id). Same-path changes (search/hash) are not blocked.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname
+  );
+
+  useEffect(() => {
+    blockerRef.current = blocker;
+  });
+
+  // Tick the run-limit countdown each second; clear the notice at 0. The cleanup also covers
+  // unmount, challenge switch (notice reset) and a new run (notice cleared).
+  const noticeUntil = runNotice?.until ?? null;
+  useEffect(() => {
+    if (noticeUntil === null) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (now >= noticeUntil) {
+        setRunNotice(null);
+      } else {
+        setNoticeNow(now);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [noticeUntil]);
+
   useEffect(() => {
     if (!current || seededIdRef.current === current.id) return;
     const nextCode = current.submission || current.challenge.init_temp || '';
     Promise.resolve().then(() => {
       setCode(nextCode);
+      setSavedCode(nextCode);
+      setSaveError('');
       setRunResult(null);
+      setRunNotice(null);
+      setLastRunCode(null);
       seededIdRef.current = current.id;
     });
   }, [current]);
 
+  // Warn before closing or reloading the tab with unsaved edits.
   useEffect(() => {
-    if (!current || !debouncedCode) return;
-    const id = current.id;
-    const save = async () => {
-      setSaveStatus('saving');
-      try {
-        await api.patch(`/api/challenges/${id}/save/`, { submission: debouncedCode });
-        setSaveStatus('saved');
-      } catch {
-        setSaveStatus('');
-      } finally {
-        setTimeout(() => setSaveStatus(''), 2500);
-      }
+    if (!dirty) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
     };
-    save();
-  }, [debouncedCode]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const handleSave = async () => {
+    if (!current || saving) return false;
+    if (code === savedCode) return true;
+    const challengeId = current.id;
+    const submitted = code;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await api.patch(`/api/challenges/${challengeId}/save/`, { submission: submitted });
+      // Keep the cached copy current so reseeding on Back doesn't load a stale submission.
+      updateChallenge(challengeId, { submission: submitted });
+      if (seededIdRef.current === challengeId) setSavedCode(submitted);
+      return true;
+    } catch (err) {
+      setSaveError(getErrorMessage(err, 'Your code could not be saved.'));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    saveRef.current = handleSave;
+  });
+
+  const handleEditorMount = (editor, monaco) => {
+    // Runs only while the editor has focus, and prevents the browser's save dialog.
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current?.());
+  };
 
   const handleRunCode = async () => {
-    if (!current || runLoading) return;
+    if (!current || runLoading || runBlocked) return;
+    const challengeId = current.id;
+    const submitted = code;
     setRunLoading(true);
     setRunResult(null);
+    setRunNotice(null);
     try {
-      const { data } = await api.post(`/api/challenges/${current.id}/run/`, {
-        submission: code,
+      const { data } = await api.post(`/api/challenges/${challengeId}/run/`, {
+        submission: submitted,
       });
-      setRunResult(data);
+      updateChallenge(challengeId, { submission: submitted });
       if (data.passed) {
-        updateChallenge(current.id, { passed: true });
+        updateChallenge(challengeId, { passed: true });
       }
+      if (seededIdRef.current !== challengeId) return;
+      setRunResult(data);
+      setLastRunCode(submitted);
+      setSavedCode(submitted); // the server saves the submission before running it
+      setSaveError('');
     } catch (err) {
-      setRunResult({
-        passed: false,
-        stdout: '',
-        stderr: err.response?.data?.detail || 'An error occurred while running your code.',
-      });
+      if (isThrottled(err)) {
+        const fromRefresh = err.config?.url?.includes('/api/auth/refresh/');
+        const seconds = getRetryAfterSeconds(err);
+        const now = Date.now();
+        setNoticeNow(now);
+        setRunNotice({
+          title: fromRefresh ? 'Too many requests' : 'Run limit reached',
+          until: seconds ? now + seconds * 1000 : null,
+        });
+      } else {
+        setRunResult({
+          passed: false,
+          stdout: '',
+          stderr: getErrorMessage(err, 'An error occurred while running your code.'),
+        });
+      }
     } finally {
       setRunLoading(false);
     }
@@ -91,12 +181,31 @@ export default function ChallengePage() {
     }
   };
 
+  // Save & leave: always read the latest handler through the ref (never a stale closure).
+  const handleSaveAndLeave = async () => {
+    const ok = await saveRef.current?.();
+    // Stay/Esc/backdrop while saving resets the blocker; don't navigate after that.
+    if (ok && blockerRef.current?.state === 'blocked') blockerRef.current.proceed();
+  };
+
+  // The mobile hint bar renders only on the Editor tab (the toolbar hint is hidden at <= 768px).
+  const showMobileHint = runBlocked && !runLoading && mobileTab === 'editor';
+
+  const statusKind = saving ? 'saving' : saveError ? 'error' : dirty ? 'dirty' : 'saved';
+  const statusLabel = { saving: 'Saving', error: 'Save failed', dirty: 'Unsaved changes', saved: 'Saved' }[statusKind];
+  const statusColor = {
+    saving: 'var(--color-orange)',
+    error: 'var(--color-danger)',
+    dirty: 'var(--color-amber)',
+    saved: '#4caf50',
+  }[statusKind];
+
   if (loading) return <Loader />;
   if (error) return <div style={{ padding: '2rem', color: 'red' }}>{error}</div>;
   if (!current) return <Loader />;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+    <div className="challenge-page" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       {/* Progress Bar */}
       <ProgressBar challenges={challenges} currentId={id} />
 
@@ -113,7 +222,7 @@ export default function ChallengePage() {
         borderBottom: '2px solid rgba(59,127,130,0.3)',
       }}>
         {/* Brand + counter */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="toolbar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <span style={{
             fontFamily: 'var(--font-accent)',
             fontSize: '1.1rem',
@@ -135,9 +244,12 @@ export default function ChallengePage() {
         </div>
 
         {/* Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
-          {saveStatus && (
-            <span style={{
+        <div className="toolbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
+          <span
+            role={statusKind === 'error' ? 'alert' : 'status'}
+            aria-label={statusKind === 'error' ? `${statusLabel}: ${saveError}` : statusLabel}
+            title={statusKind === 'error' ? saveError : statusLabel}
+            style={{
               fontSize: '0.7rem',
               fontFamily: 'var(--font-heading)',
               letterSpacing: '0.12em',
@@ -145,23 +257,39 @@ export default function ChallengePage() {
               display: 'flex',
               alignItems: 'center',
               gap: '0.35rem',
-              opacity: 0.8,
-            }}>
-              <span style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: saveStatus === 'saved' ? '#4caf50' : 'var(--color-orange)',
-                display: 'inline-block',
-                animation: saveStatus === 'saving' ? 'pulse-dot 0.8s ease-in-out infinite' : 'none',
-              }} />
-              {saveStatus === 'saving' ? 'Saving' : 'Saved'}
+              opacity: 0.9,
+            }}
+          >
+            <span style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: statusColor,
+              display: 'inline-block',
+              flexShrink: 0,
+              animation: statusKind === 'saving' ? 'pulse-dot 0.8s ease-in-out infinite' : 'none',
+            }} />
+            <span className="toolbar-status-text">{statusLabel}</span>
+          </span>
+          <button
+            className="btn-secondary"
+            onClick={handleSave}
+            disabled={saving || !dirty}
+            style={{ padding: '0.35rem 1rem', fontSize: '0.85rem', letterSpacing: '0.04em' }}
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          {runBlocked && !runLoading && (
+            <span id="run-hint" className="toolbar-hint" style={{ fontSize: '0.72rem', opacity: 0.75 }}>
+              Edit your code to run it again
             </span>
           )}
           <button
             className="btn-secondary"
             onClick={handleRunCode}
-            disabled={runLoading}
+            disabled={runLoading || runBlocked}
+            aria-describedby={runBlocked ? (isMobile ? (showMobileHint ? 'run-hint-mobile' : undefined) : 'run-hint') : undefined}
+            title={runBlocked ? 'Edit your code to run it again' : undefined}
             style={{ padding: '0.35rem 1rem', fontSize: '0.85rem', letterSpacing: '0.04em' }}
           >
             {runLoading ? 'Running…' : 'Run Code'}
@@ -194,6 +322,13 @@ export default function ChallengePage() {
         </button>
       </div>
 
+      {/* Mobile-only hint while Run is gated (the toolbar hint is hidden at <= 768px) */}
+      {showMobileHint && (
+        <div id="run-hint-mobile" className="mobile-run-hint">
+          Edit your code to run it again
+        </div>
+      )}
+
       {/* Main split pane */}
       <div className="challenge-split" style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         {/* Left pane: mini lesson */}
@@ -219,9 +354,37 @@ export default function ChallengePage() {
           overflow: 'hidden',
           backgroundColor: '#1a1a2e',
         }}>
-          <div style={{ flex: 1, overflow: 'hidden' }}>
-            <EditorPane value={code} onChange={(val) => setCode(val || '')} />
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            <EditorPane value={code} onChange={(val) => setCode(val || '')} onMount={handleEditorMount} />
           </div>
+
+          {/* Throttle notice: neutral, not a failed run */}
+          {runNotice && (
+            <div role="status" style={{
+              padding: '0.75rem 1.25rem',
+              backgroundColor: '#1f1706',
+              borderTop: '2px solid var(--color-amber)',
+              color: '#e0e0e0',
+              fontSize: '0.85rem',
+              lineHeight: 1.4,
+              animation: 'fade-up 0.25s ease-out',
+            }}>
+              <div style={{
+                fontFamily: 'var(--font-heading)',
+                fontSize: '0.85rem',
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+                color: 'var(--color-amber)',
+                marginBottom: '0.2rem',
+              }}>
+                {runNotice.title}
+              </div>
+              {/* aria-live off: the ticking text isn't re-announced every second */}
+              <span aria-live="off">
+                {waitMessage(runNotice.until === null ? null : Math.max(1, Math.ceil((runNotice.until - noticeNow) / 1000)))}
+              </span>
+            </div>
+          )}
 
           {/* Test results panel */}
           {runResult && (
@@ -289,6 +452,16 @@ export default function ChallengePage() {
           )}
         </div>
       </div>
+
+      {blocker.state === 'blocked' && (
+        <UnsavedChangesModal
+          saving={saving}
+          saveError={saveError}
+          onSaveAndLeave={handleSaveAndLeave}
+          onLeave={() => blocker.proceed()}
+          onStay={() => blocker.reset()}
+        />
+      )}
     </div>
   );
 }

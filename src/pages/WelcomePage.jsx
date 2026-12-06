@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
+import { getErrorMessage, isThrottled } from '../api/errors';
 
 const CARDS = [
   {
@@ -32,9 +33,11 @@ const CARDS = [
 export default function WelcomePage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleStart = async () => {
     setLoading(true);
+    setError('');
     try {
       const { data } = await api.get('/api/challenges/');
       const first = data.find(sc => !sc.passed);
@@ -43,8 +46,13 @@ export default function WelcomePage() {
       } else {
         navigate('/complete', { replace: true });
       }
-    } catch {
-      navigate('/auth', { replace: true });
+    } catch (err) {
+      // Throttled: tokens are still valid, so stay here and show the wait message.
+      if (isThrottled(err)) {
+        setError(getErrorMessage(err));
+      } else {
+        navigate('/auth', { replace: true });
+      }
     } finally {
       setLoading(false);
     }
@@ -201,10 +209,23 @@ export default function WelcomePage() {
           {loading ? 'Loading…' : 'Start Coding Challenges →'}
         </button>
       </div>
+      {error && (
+        <div role="alert" style={{
+          marginTop: '1rem',
+          maxWidth: 360,
+          fontSize: '0.875rem',
+          color: 'var(--color-amber)',
+          textAlign: 'center',
+          lineHeight: 1.5,
+        }}>
+          {error}
+        </div>
+      )}
       <p style={{
         fontSize: '0.95rem',
         color: 'rgba(255,255,255,0.6)',
         marginBottom: '2rem',
+        marginTop: '1rem',
         maxWidth: 600,
         lineHeight: 1.6,
         textAlign: 'center',

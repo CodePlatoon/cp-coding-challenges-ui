@@ -68,6 +68,11 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
+        // Throttled refresh: the refresh token is still valid, so keep the session and
+        // let the caller show the throttle message instead of signing the user out.
+        if (refreshError.response?.status === 429) {
+          return Promise.reject(refreshError);
+        }
         localStorage.removeItem('access_token');
         localStorage.removeItem('refresh_token');
         window.location.href = '/auth';

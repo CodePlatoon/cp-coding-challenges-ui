@@ -11,8 +11,8 @@ flowchart TD
     Root["#root (index.html)"] --> SM[StrictMode]
     SM --> AP[AuthProvider]
     AP --> App[App]
-    App --> BR[BrowserRouter]
-    BR --> Routes
+    App --> BR[RouterProvider]
+    BR --> Routes[createBrowserRouter routes]
     Routes --> Auth[AuthPage]
     Routes --> Reset[ResetPasswordPage]
     Routes --> PR[ProtectedRoute]
@@ -39,10 +39,10 @@ flowchart LR
         Loader
         ProtectedRoute
         ForgotPasswordModal
+        UnsavedChangesModal
     end
     subgraph Hooks
         useChallenges
-        useDebounce
     end
     AuthContext
     axios["api/axios.js"]
@@ -57,8 +57,9 @@ flowchart LR
     CongratsPage --> axios
     CongratsPage --> Loader
     ChallengePage --> useChallenges
-    ChallengePage --> useDebounce
+    ChallengePage --> errors["api/errors.js"]
     ChallengePage --> ProgressBar
+    ChallengePage --> UnsavedChangesModal
     ChallengePage --> MiniLesson
     ChallengePage --> EditorPane
     ChallengePage --> Loader

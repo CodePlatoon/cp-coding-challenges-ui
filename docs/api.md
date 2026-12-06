@@ -34,7 +34,7 @@ flowchart LR
     WelcomePage -->|"GET challenges"| BE
     CongratsPage -->|"GET challenges"| BE
     CongratsPage -->|"PATCH user/complete"| BE
-    ChallengePage -->|"PATCH save (debounced)"| BE
+    ChallengePage -->|"PATCH save (manual)"| BE
     ChallengePage -->|"POST run"| BE
 ```
 
@@ -46,7 +46,7 @@ sequenceDiagram
     participant CP as ChallengePage
     participant BE as Backend
 
-    U->>CP: Click Run Code
+    U->>CP: Click Run Code (disabled while code equals the last run code)
     CP->>BE: POST /api/challenges/:id/run/ { submission }
     alt success
         BE-->>CP: { passed, stdout, stderr }
@@ -57,12 +57,24 @@ sequenceDiagram
     else error
         BE-->>CP: error (detail)
         CP->>CP: Show stderr = detail or generic message
+    else 429
+        BE-->>CP: 429 + Retry-After
+        CP->>CP: Show amber "Run limit reached" notice (not a failed result)
     end
 ```
 
 ## Error handling conventions
 
-- Auth errors read `err.response.data.detail`, then field errors (`email[0]`, `password[0]`).
-- Run errors map `detail` into the `stderr` slot of the result panel.
+- Use `getErrorMessage(err, fallback)` from `src/api/errors.js` (it returns the throttle message for a 429, otherwise `detail`, then the first field error of `email`, `password`, `uid`, `submission`, then `fallback`). `isThrottled(err)` is true for a 429. `AuthPage`, `ForgotPasswordModal`, `ResetPasswordPage` and `ChallengePage` all use it.
+- Run errors (non-429) map the message into the `stderr` slot of the result panel; a 429 shows a separate amber notice instead.
 - `useChallenges` stores `err.message` in its `error` state.
 - A failed challenge fetch on `WelcomePage` / `CongratsPage` redirects to `/auth`.
+
+## Throttling (429)
+
+- Throttled endpoints: `POST /api/auth/login/`, `/api/auth/refresh/`, `/api/auth/register/`, `/api/auth/password-reset/`, `/api/auth/password-reset/confirm/` and `POST /api/challenges/:id/run/` (10/min per user). `save/` and `GET /api/challenges/` are never throttled.
+- The body is `{ "detail": "Request was throttled. Expected available in N seconds." }` and the `Retry-After` header holds the integer seconds (CORS-exposed; read `err.response.headers['retry-after']`). `getErrorMessage` never shows the raw DRF text (`errors.js` also exports `getRetryAfterSeconds` and `waitMessage` for the run countdown). It reads the header, falls back to the number in `detail`, then to "Please wait a moment". Under 60 seconds it says seconds; above, it rounds up to minutes ("Too many attempts. Please wait about 2 minutes and try again.").
+- There is no automatic retry on 429; the user retries.
+- **Refresh returning 429:** the refresh token is still valid, so the interceptor rejects the queued requests with that error and does not clear tokens or redirect to `/auth`. The page then shows the throttle message. Any other refresh failure still clears tokens and redirects.
+- The password-reset 429 is identical for known and unknown emails, so showing it leaks nothing. `ForgotPasswordModal` shows it as an inline error and never the "check your inbox" success state.
+- `/run/` may return a server-cached result for identical code; the response shape is unchanged.
