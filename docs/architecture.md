@@ -14,6 +14,7 @@ flowchart TD
     App --> BR[BrowserRouter]
     BR --> Routes
     Routes --> Auth[AuthPage]
+    Routes --> Reset[ResetPasswordPage]
     Routes --> PR[ProtectedRoute]
     PR --> Welcome[WelcomePage]
     PR --> Challenge[ChallengePage]
@@ -26,6 +27,7 @@ flowchart TD
 flowchart LR
     subgraph Pages
         AuthPage
+        ResetPasswordPage
         WelcomePage
         ChallengePage
         CongratsPage
@@ -36,6 +38,7 @@ flowchart LR
         EditorPane
         Loader
         ProtectedRoute
+        ForgotPasswordModal
     end
     subgraph Hooks
         useChallenges
@@ -46,6 +49,10 @@ flowchart LR
 
     AuthPage --> AuthContext
     AuthPage --> axios
+    AuthPage --> ForgotPasswordModal
+    ForgotPasswordModal --> axios
+    ResetPasswordPage --> AuthContext
+    ResetPasswordPage --> axios
     WelcomePage --> axios
     CongratsPage --> axios
     CongratsPage --> Loader

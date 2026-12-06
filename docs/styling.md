@@ -23,7 +23,7 @@ CSS custom properties on `:root`:
 | `--color-green` | `#507737` | Completed state, success |
 | `--color-blue` | `#003049` | Headings, header bars |
 | `--color-stealth` | `#DAD9D9` | Borders, locked state |
-| `--color-teal` | `#3B7F82` | Code-block accents |
+| `--color-teal` | `#3B7F82` | Links and link buttons, card subheadings, code-block accents |
 | `--font-body` | Open Sans | Body copy |
 | `--font-heading` | Tahoma | Headings, labels |
 | `--font-accent` | Caveat | Decorative text |
@@ -36,12 +36,27 @@ Open Sans and Caveat are loaded from Google Fonts in `index.html`. The page back
 - Global CSS is used where inline styles can't reach: resets, `.mobile-tab` states, and media queries.
 - Some component-specific colors (for example the dark output panel and lesson code blocks) are hard-coded hex values rather than tokens.
 
+## Shared auth styles (`src/pages/authStyles.js`)
+
+Style objects shared by `AuthPage`, `ResetPasswordPage` and `ForgotPasswordModal`, so the three screens stay visually identical:
+
+| Export | Used for |
+|---|---|
+| `inputStyle`, `labelStyle` | Text inputs and uppercase field labels |
+| `cardStyle` | White auth card with the 4px `--color-green` left border |
+| `headingStyle`, `subheadingStyle` | Centered `--font-heading` title and `--color-teal` subtitle |
+| `linkButtonStyle` | Underlined teal text button (sign-up toggle, "Forgot my password", "Back to sign in") |
+| `errorBannerStyle` | Red banner with a `#dc2626` left border |
+| `successBannerStyle` | Green banner: `--color-green` left border and text on a light green (`#f1f7ec`) background, used for the "password changed" notice |
+
+It is a plain `.js` file, not a component file, because the `react-refresh/only-export-components` lint rule requires component files to export only components. It exports objects only. The modal is a fixed full-viewport backdrop (`rgba(0,48,73,0.55)`, `z-index: 1000`) with the card centered and 1rem side padding, which holds at the 768px breakpoint.
+
 ## Responsive behavior
 
 Below `768px`:
 
 - The challenge page's lesson/editor split collapses into a tabbed view. `.mobile-tabs` is shown, and `.mobile-hidden` hides the inactive pane. `.mobile-hidden` only has an effect at this breakpoint, so both panes display side by side on desktop.
-- The auth page shows `.auth-mobile-brand` branding.
+- The auth page hides the `.auth-hero` panel and shows `.auth-mobile-brand` branding. `ResetPasswordPage` has no hero panel and always shows its own wordmark.
 
 ```mermaid
 flowchart LR

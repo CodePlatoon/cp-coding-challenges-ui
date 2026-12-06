@@ -72,6 +72,18 @@ sequenceDiagram
 
 The modal never shows anything account-specific. On success the reset page calls `logout()` so any existing session is cleared before the redirect to `/auth`.
 
+### Testing password reset locally
+
+1. Run the server with the console email backend (the development default). The reset email is printed in the server terminal instead of being sent.
+2. On `/auth`, click "Forgot my password", enter a registered email and submit.
+3. Copy the link from the server terminal. Gotcha: it prints quoted-printable encoded. `=` appears as `=3D`, and long lines wrap with a trailing `=`. Join the wrapped lines and replace `=3D` with `=` (so `uid=3DMQ` becomes `uid=MQ`). Otherwise the page shows "Link not valid".
+4. Open the link, set a new password, and confirm you land on `/auth` with the green notice, then sign in.
+
+Notes:
+- Older links stop working once a newer state invalidates them: a successful login after the request, or a completed reset, invalidates earlier links (the token is tied to the user's password hash and last login).
+- The server's `ALLOWED_HOSTS` must include `localhost` (bare host names, no scheme or port) and `CORS_ALLOWED_ORIGINS` must include the client origin (default `http://localhost:5173`), or the requests fail.
+- The link's origin comes from the server's `FRONTEND_URL`; it must match where the client is running.
+
 ### Effect on other sessions
 
 A successful reset makes the server blacklist all of the user's refresh tokens. The client does nothing special for other browsers or devices:
