@@ -7,7 +7,8 @@ Routing is defined entirely in `src/App.jsx` using `react-router-dom` (`BrowserR
 | Path | Element | Guarded | Notes |
 |---|---|---|---|
 | `/` | `RootRedirect` | No | Sends authenticated users to `/welcome`, others to `/auth` |
-| `/auth` | `AuthPage` | No | Login / register; redirects to `/welcome` if already signed in |
+| `/auth` | `AuthPage` | No | Login / register; redirects to `/welcome` if already signed in. Shows a success notice when navigated to with `state.passwordReset` |
+| `/reset-password` | `ResetPasswordPage` | No | Reads `uid` and `token` from the query string; usable whether or not signed in (no redirect) |
 | `/welcome` | `WelcomePage` | Yes | Walkthrough cards and "start" button |
 | `/challenges/:id` | `ChallengePage` | Yes | Lesson + editor for one challenge |
 | `/complete` | `CongratsPage` | Yes | Final submission screen |
@@ -34,6 +35,8 @@ flowchart LR
     root -->|anonymous| auth["/auth"]
     unknown["any other path"] --> root
     auth -->|"login success / already authed"| welcome
+    reset["/reset-password"] -->|"reset success (state.passwordReset)"| auth
+    reset -->|"invalid link: Back to sign in"| auth
     welcome -->|"Start: first unpassed"| ch["/challenges/:id"]
     welcome -->|"all passed"| complete["/complete"]
     ch -->|"unknown id"| ch2["/challenges/first-unpassed"]

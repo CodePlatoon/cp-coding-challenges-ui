@@ -5,6 +5,7 @@ import AuthPage from './pages/AuthPage';
 import ChallengePage from './pages/ChallengePage';
 import CongratsPage from './pages/CongratsPage';
 import WelcomePage from './pages/WelcomePage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 
 function RootRedirect() {
   const { isAuthenticated } = useAuth();
@@ -17,6 +18,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/challenges/:id" element={<ChallengePage />} />

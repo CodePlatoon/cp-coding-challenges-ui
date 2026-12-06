@@ -13,6 +13,8 @@ All requests go through the shared axios instance in `src/api/axios.js`.
 | POST | `/api/auth/register/` | `AuthPage` | `{ email, password }` | `{ access, refresh }` |
 | POST | `/api/auth/login/` | `AuthPage` | `{ email, password }` | `{ access, refresh }` |
 | POST | `/api/auth/refresh/` | axios interceptor | `{ refresh }` | `{ access }` |
+| POST | `/api/auth/password-reset/` | `ForgotPasswordModal` | `{ email }` | `200 { detail }` (identical whether or not the account exists); `400 { email: [...] }` only for a malformed email |
+| POST | `/api/auth/password-reset/confirm/` | `ResetPasswordPage` | `{ uid, token, password }` | `200 { detail }`; `400 { token: [...] }` (invalid/expired link) or `{ password: [...] }` |
 | GET | `/api/challenges/` | `useChallenges`, `WelcomePage`, `CongratsPage` | — | Array of `{ id, passed, submission, challenge: { init_temp, ... } }` |
 | PATCH | `/api/challenges/:id/save/` | `ChallengePage` | `{ submission }` | — (status only) |
 | POST | `/api/challenges/:id/run/` | `ChallengePage` | `{ submission }` | `{ passed, stdout, stderr }` |

@@ -11,6 +11,9 @@ Combined login / sign-up form.
 - **Submit:** posts to `/api/auth/login/` or `/api/auth/register/`, calls `login(access, refresh)`, navigates to `/welcome`.
 - **Redirect:** an effect sends already-authenticated users to `/welcome`.
 - **Toggle:** switching mode clears the error and password fields.
+- **Forgot my password:** in login mode only, a link button under the sign-up toggle (same `linkButtonStyle`) opens `ForgotPasswordModal`. Focus returns to the button when the modal closes.
+- **Reset notice:** when `location.state.passwordReset` is true (set by `ResetPasswordPage`), a green-bordered banner reads "Your password has been changed. Sign in with your new password." The value is derived from `location` during render and cleared with `navigate('/auth', { replace: true, state: null })` on submit, mode switch or opening the modal, so a refresh does not show it again. A signed-in user is logged out by `ResetPasswordPage` first, so the redirect to `/welcome` does not hide the notice.
+- **Shared styles:** input, label, card, heading, banner and link-button style objects live in `src/pages/authStyles.js` and are shared with `ResetPasswordPage` and `ForgotPasswordModal`.
 
 ```mermaid
 stateDiagram-v2
@@ -22,6 +25,28 @@ stateDiagram-v2
     Submitting --> Authenticated: success
     Submitting --> Login: error shown
     Authenticated --> [*]: navigate /welcome
+```
+
+## ResetPasswordPage
+
+Public page at `/reset-password`, opened from the emailed link `…/reset-password?uid=<uid>&token=<token>`. Single centered auth-style card (no hero panel). Not redirected when the user is authenticated.
+
+- **State:** `password`, `confirmPassword`, `error`, `loading`, `linkInvalid`.
+- **Params:** `uid` and `token` from `useSearchParams`, sent back unchanged.
+- **Validation:** password at least 8 characters; confirmation must match (same as sign-up).
+- **Submit:** `POST /api/auth/password-reset/confirm/` with `{ uid, token, password }`. On success: `logout()` (clears any existing session), then `navigate('/auth', { replace: true, state: { passwordReset: true } })`.
+- **Invalid link state:** shown when `uid` or `token` is missing, or the server returns 400 with a `token` error. Reads "This reset link is invalid or has expired" with a "Back to sign in" button to `/auth`, where "Forgot my password" requests a new link.
+- **Errors:** a 400 `password` error (or any other failure) appears in the error banner; the form stays editable.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Form: uid and token present
+    [*] --> Invalid: missing params
+    Form --> Submitting: submit (valid)
+    Submitting --> Form: password error / network error
+    Submitting --> Invalid: 400 token error
+    Submitting --> [*]: 200, navigate /auth with passwordReset
+    Invalid --> [*]: Back to sign in
 ```
 
 ## WelcomePage

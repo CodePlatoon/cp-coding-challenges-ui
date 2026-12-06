@@ -63,6 +63,16 @@ flowchart TD
     Empty -->|no| Para["Paragraph + inlineFormat"]
 ```
 
+## ForgotPasswordModal
+
+Props: `open` (boolean), `onClose`. Opened from `AuthPage`'s "Forgot my password" button.
+
+- Returns `null` when closed; the open content is a separate inner component, so each reopen starts with a fresh form (no stale email, error or success state).
+- Fixed backdrop plus an auth-style card (`role="dialog"`, `aria-modal="true"`, `aria-labelledby` the heading). Escape and a click on the backdrop (not the card) close it; so do the x button and "Back to sign in". Escape and the Tab trap are document-level keydown listeners (they keep working if focus drops to body); the card has `tabIndex={-1}`. Tab focus is trapped in the card, background scroll is locked while open, and the email input is focused on open. `AuthPage` returns focus to its trigger on close.
+- States: form, then loading ("Sending…"), then success. Success shows "If an account exists for that email, a reset link has been sent. Check your inbox." for every 200 and moves focus to the Close button.
+- Errors: email without `@` is rejected client-side; a 400 shows `email[0]` inline; anything else shows a generic message.
+- Calls `POST /api/auth/password-reset/` through the shared axios instance.
+
 ## EditorPane
 
 Props: `value`, `onChange`.

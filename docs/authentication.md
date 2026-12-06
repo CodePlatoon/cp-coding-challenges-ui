@@ -39,6 +39,39 @@ sequenceDiagram
 
 Errors are surfaced from `detail`, `email[0]`, or `password[0]` in the response, with a generic fallback.
 
+## Password reset flow
+
+Two public endpoints under `/api/auth/` (so the 401-refresh interceptor skips them). The emailed link points at the client route `/reset-password?uid=<uid>&token=<token>`.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant AP as AuthPage + ForgotPasswordModal
+    participant RP as ResetPasswordPage
+    participant BE as Backend
+    participant M as Email
+
+    U->>AP: Click "Forgot my password", submit email
+    AP->>BE: POST /api/auth/password-reset/ { email }
+    BE-->>AP: 200 (same whether or not the account exists)
+    AP->>U: "If an account exists... check your inbox"
+    BE->>M: Reset link (only if an active user matches)
+    U->>RP: Open /reset-password?uid&token
+    U->>RP: New password + confirm (min 8, must match)
+    RP->>BE: POST /api/auth/password-reset/confirm/ { uid, token, password }
+    alt 200
+        BE-->>RP: success
+        RP->>AP: navigate('/auth', replace, state.passwordReset)
+        AP->>U: Green "password changed" notice
+    else 400 token error or missing params
+        RP->>U: "Link invalid or expired" + Back to sign in
+    else 400 password error
+        RP->>U: Error banner, form stays open
+    end
+```
+
+The modal never shows anything account-specific. On success the reset page calls `logout()` so any existing session is cleared before the redirect to `/auth`.
+
 ## Token handling in axios (`src/api/axios.js`)
 
 - **Request interceptor:** reads `access_token` from `localStorage` on every request and sets `Authorization: Bearer <token>`.

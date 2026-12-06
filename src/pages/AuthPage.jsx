@@ -1,11 +1,18 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import {
+  inputStyle, labelStyle, linkButtonStyle, cardStyle, headingStyle, subheadingStyle,
+  errorBannerStyle, successBannerStyle,
+} from './authStyles';
 
 export default function AuthPage() {
   const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const resetNotice = Boolean(location.state?.passwordReset);
 
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
@@ -13,6 +20,13 @@ export default function AuthPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const forgotTriggerRef = useRef(null);
+
+  // Drop the one-shot success notice from history so a refresh doesn't show it again.
+  const clearNotice = () => {
+    if (resetNotice) navigate('/auth', { replace: true, state: null });
+  };
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -30,6 +44,7 @@ export default function AuthPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    clearNotice();
     if (!validate()) return;
     setLoading(true);
     try {
@@ -49,6 +64,7 @@ export default function AuthPage() {
   };
 
   const toggleMode = () => {
+    clearNotice();
     setMode(m => m === 'login' ? 'signup' : 'login');
     setError('');
     setPassword('');
@@ -158,18 +174,7 @@ export default function AuthPage() {
         backgroundColor: '#F0EDE6',
         padding: '2rem',
       }}>
-        <div style={{
-          width: '100%',
-          maxWidth: 420,
-          backgroundColor: '#fff',
-          borderTop: '1px solid #ddd',
-          borderRight: '1px solid #ddd',
-          borderBottom: '1px solid #ddd',
-          borderLeft: '4px solid var(--color-green)',
-          borderRadius: '2px',
-          padding: '2.5rem',
-          boxShadow: '0 2px 16px rgba(0,0,0,0.07)',
-        }}>
+        <div style={cardStyle}>
           {/* Mobile-only branding */}
           <div style={{
             display: 'none',
@@ -183,27 +188,22 @@ export default function AuthPage() {
             }}>Code Platoon</div>
           </div>
 
-          <h1 style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: '1.6rem',
-            color: 'var(--color-blue)',
-            marginBottom: '0.25rem',
-            textAlign: 'center',
-          }}>
+          <h1 style={headingStyle}>
             {mode === 'login' ? 'Welcome Back' : 'Create Account'}
           </h1>
-          <p style={{
-            textAlign: 'center',
-            color: 'var(--color-teal)',
-            fontSize: '0.875rem',
-            marginBottom: '2rem',
-          }}>
+          <p style={subheadingStyle}>
             {mode === 'login' ? 'Sign in to continue your coding challenges' : 'Start your coding challenges'}
           </p>
 
+          {resetNotice && (
+            <div role="status" style={successBannerStyle}>
+              Your password has been changed. Sign in with your new password.
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} noValidate>
             <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.8rem', color: 'var(--color-gray)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+              <label style={labelStyle}>
                 Email Address
               </label>
               <input
@@ -218,7 +218,7 @@ export default function AuthPage() {
             </div>
 
             <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.8rem', color: 'var(--color-gray)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+              <label style={labelStyle}>
                 Password
               </label>
               <input
@@ -234,7 +234,7 @@ export default function AuthPage() {
 
             {mode === 'signup' && (
               <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.8rem', color: 'var(--color-gray)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                <label style={labelStyle}>
                   Confirm Password
                 </label>
                 <input
@@ -250,15 +250,7 @@ export default function AuthPage() {
             )}
 
             {error && (
-              <div style={{
-                backgroundColor: '#fef2f2',
-                borderLeft: '4px solid #dc2626',
-                borderRadius: '2px',
-                padding: '0.75rem 1rem',
-                color: '#dc2626',
-                fontSize: '0.875rem',
-                marginBottom: '1.25rem',
-              }}>
+              <div role="alert" style={errorBannerStyle}>
                 {error}
               </div>
             )}
@@ -276,36 +268,35 @@ export default function AuthPage() {
               <button
                 type="button"
                 onClick={toggleMode}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--color-teal)',
-                  cursor: 'pointer',
-                  fontSize: '0.875rem',
-                  padding: 0,
-                  textDecoration: 'underline',
-                  textDecorationColor: 'rgba(59,127,130,0.4)',
-                  textUnderlineOffset: '3px',
-                }}
+                style={linkButtonStyle}
               >
                 {mode === 'login' ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
               </button>
             </div>
+
+            {mode === 'login' && (
+              <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
+                <button
+                  ref={forgotTriggerRef}
+                  type="button"
+                  onClick={() => { clearNotice(); setForgotOpen(true); }}
+                  style={linkButtonStyle}
+                >
+                  Forgot my password
+                </button>
+              </div>
+            )}
           </form>
         </div>
       </div>
+
+      <ForgotPasswordModal
+        open={forgotOpen}
+        onClose={() => {
+          setForgotOpen(false);
+          forgotTriggerRef.current?.focus();
+        }}
+      />
     </div>
   );
 }
-
-const inputStyle = {
-  width: '100%',
-  padding: '0.65rem 0.875rem',
-  border: '1.5px solid var(--color-stealth)',
-  borderRadius: '2px',
-  fontSize: '1rem',
-  fontFamily: 'var(--font-body)',
-  outline: 'none',
-  transition: 'border-color 0.2s',
-  backgroundColor: '#fff',
-};
