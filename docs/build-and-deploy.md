@@ -47,4 +47,10 @@ flowchart LR
     Index --> Router["React Router resolves route"]
 ```
 
-Set `VITE_API_BASE_URL` in the Vercel project settings to the production API URL. In production there is no Vite proxy, so the backend must allow cross-origin requests (CORS) from the front end's origin.
+## Production checklist
+
+- **Branch:** Vercel deploys from `main`.
+- **Deep links:** `vercel.json` rewrites every path without a file extension to `/index.html`, so links like `/reset-password?uid=...&token=...` load directly (verified in production).
+- **API URL:** set `VITE_API_BASE_URL=https://<api-domain>` in the Vercel project settings. Vite inlines it at build time, so changing it requires a redeploy. The default is duplicated in the refresh call in `src/api/axios.js`; change both if you touch the default.
+- **Server side:** the API runs behind nginx + Certbot (HTTPS). There is no Vite proxy in production, so the server's `CORS_ALLOWED_ORIGINS` must include `https://<vercel-prod-domain>`. The server's `FRONTEND_URL` must equal that same origin, because password-reset email links are built from it (a wrong value makes the links point at localhost).
+- **Smoke test:** "Forgot my password" on `/auth` shows the generic "If an account exists..." message; the emailed link opens `/reset-password` on the Vercel domain; a successful reset lands on `/auth` with the success notice and the new password works.

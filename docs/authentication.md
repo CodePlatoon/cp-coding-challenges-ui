@@ -82,7 +82,7 @@ The modal never shows anything account-specific. On success the reset page calls
 Notes:
 - Older links stop working once a newer state invalidates them: a successful login after the request, or a completed reset, invalidates earlier links (the token is tied to the user's password hash and last login).
 - The server's `ALLOWED_HOSTS` must include `localhost` (bare host names, no scheme or port) and `CORS_ALLOWED_ORIGINS` must include the client origin (default `http://localhost:5173`), or the requests fail.
-- The link's origin comes from the server's `FRONTEND_URL`; it must match where the client is running.
+- The link's origin comes from the server's `FRONTEND_URL`; it must match where the client is running (in production, `https://<vercel-prod-domain>`; see [build-and-deploy.md](build-and-deploy.md)).
 
 ### Effect on other sessions
 
@@ -135,4 +135,4 @@ sequenceDiagram
 - After a password reset, other signed-in sessions are not signed out instantly: they stay usable until their access token expires (up to 60 minutes), then fail on refresh and are redirected to `/auth`.
 - The refresh and forced-redirect paths update `localStorage` directly and use `window.location.href`, so `AuthContext` state is reset by the full page load rather than by calling `logout()`.
 - Tokens in `localStorage` are readable by any script on the page; keep third-party scripts minimal.
-- `logout()` exists in the context but no component currently calls it.
+- `logout()` is called only by `ResetPasswordPage` (after a successful reset); there is no sign-out button.

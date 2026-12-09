@@ -18,7 +18,7 @@ All requests go through the shared axios instance in `src/api/axios.js`.
 | GET | `/api/challenges/` | `useChallenges`, `WelcomePage`, `CongratsPage` | — | Array of `{ id, passed, submission, challenge: { init_temp, ... } }` |
 | PATCH | `/api/challenges/:id/save/` | `ChallengePage` | `{ submission }` | — (status only) |
 | POST | `/api/challenges/:id/run/` | `ChallengePage` | `{ submission }` | `{ passed, stdout, stderr }` |
-| PATCH | `/api/user/complete/` | `CongratsPage` | — | — (status only) |
+| PATCH | `/api/user/complete/` | `CongratsPage` (call currently commented out) | — | — (status only) |
 
 After a successful password reset the server blacklists the user's refresh tokens. Other sessions keep working until their access token expires (up to 60 minutes); their next `/api/auth/refresh/` returns 401 and the interceptor clears the tokens and redirects to `/auth` (see [authentication.md](authentication.md)). `/api/auth/register/` ignores the `Authorization` header.
 
@@ -33,7 +33,7 @@ flowchart LR
     useChallenges -->|"GET challenges"| BE
     WelcomePage -->|"GET challenges"| BE
     CongratsPage -->|"GET challenges"| BE
-    CongratsPage -->|"PATCH user/complete"| BE
+    CongratsPage -.->|"PATCH user/complete (commented out)"| BE
     ChallengePage -->|"PATCH save (manual)"| BE
     ChallengePage -->|"POST run"| BE
 ```

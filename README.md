@@ -1,6 +1,6 @@
 # Code Platoon Assessment — Front End
 
-A React single-page app where Code Platoon applicants sign in, read a short Python mini-lesson, write a solution in an in-browser code editor, and run it against the backend to pass a series of coding challenges. Progress is saved automatically, and once every challenge is passed the applicant submits their completed assessment.
+A React single-page app where Code Platoon applicants sign in, read a short Python mini-lesson, write a solution in an in-browser code editor, and run it against the backend to pass a series of coding challenges. Code is saved manually (Save button or Cmd/Ctrl+S), and once every challenge is passed the applicant submits their completed assessment.
 
 ## Tech Stack
 
@@ -31,7 +31,7 @@ The app expects the backend API on `http://localhost:8000`. In development Vite 
 |---|---|---|
 | `VITE_API_BASE_URL` | Base URL of the backend API | `http://localhost:8000` |
 
-Set it in `.env` (or the hosting provider's environment settings) for deployed builds.
+Set it in `.env` (or the hosting provider's environment settings) for deployed builds. Vite inlines it at build time, so changing it on Vercel needs a redeploy. See [docs/build-and-deploy.md](docs/build-and-deploy.md) for the production checklist.
 
 ### Scripts
 
@@ -61,6 +61,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
+    R["/reset-password"] -->|"success"| A
     A["/auth: Sign in or register"] --> B["/welcome: How it works"]
     B --> C["/challenges/:id: Lesson + editor"]
     C -->|"next incomplete"| C
@@ -76,11 +77,11 @@ front-end/
 ├── src/
 │   ├── main.jsx           Entry point; mounts AuthProvider + App
 │   ├── App.jsx            Route table
-│   ├── api/axios.js       Configured axios instance + token refresh
+│   ├── api/               axios.js (instance + token refresh), errors.js (429 / error messages)
 │   ├── context/           AuthContext (login state)
-│   ├── hooks/             useChallenges, useDebounce
-│   ├── components/        ProtectedRoute, ProgressBar, MiniLesson, EditorPane, Loader
-│   ├── pages/             AuthPage, WelcomePage, ChallengePage, CongratsPage
+│   ├── hooks/             useChallenges
+│   ├── components/        ProtectedRoute, ProgressBar, MiniLesson, EditorPane, Loader, ForgotPasswordModal, UnsavedChangesModal
+│   ├── pages/             AuthPage, ResetPasswordPage, WelcomePage, ChallengePage, CongratsPage
 │   └── styles/global.css  Design tokens and responsive rules (imported by index.css)
 ├── vite.config.js         Dev proxy for /api
 ├── vercel.json            SPA rewrite so deep links resolve to index.html
@@ -94,7 +95,7 @@ front-end/
 | [docs/README.md](docs/README.md) | Index of all docs |
 | [docs/architecture.md](docs/architecture.md) | App bootstrap, provider tree, data flow |
 | [docs/routing.md](docs/routing.md) | Route table, redirects, route guarding |
-| [docs/authentication.md](docs/authentication.md) | AuthContext, token storage, refresh flow |
+| [docs/authentication.md](docs/authentication.md) | AuthContext, token storage, refresh flow, password reset |
 | [docs/api.md](docs/api.md) | Backend endpoints the front end calls |
 | [docs/pages.md](docs/pages.md) | Each page and its behavior |
 | [docs/components.md](docs/components.md) | Reusable components |

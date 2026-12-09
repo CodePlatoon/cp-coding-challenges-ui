@@ -90,4 +90,4 @@ flowchart TD
 
 ## CongratsPage
 
-Final screen. On mount it fetches `/api/challenges/`: if any challenge is unpassed it redirects to the first incomplete one; if the request fails it redirects to `/auth` (a 429 instead shows the throttle message with a "Try again" button). Otherwise it shows the completion summary (`OBJECTIVES`) and a submit button that calls `PATCH /api/user/complete/`. Success sets `submitted`; failure shows the server `detail` or a generic message.
+Final screen. On mount it fetches `/api/challenges/`: if any challenge is unpassed it redirects to the first incomplete one; if the request fails it redirects to `/auth` (a 429 instead shows the throttle message with a "Try again" button). Otherwise it shows the completion summary (`OBJECTIVES`) and a submit button. The `PATCH /api/user/complete/` call is currently commented out in `handleSubmit`, so the button does not send anything to the server yet; the `submitted` and error handling around it is in place.
