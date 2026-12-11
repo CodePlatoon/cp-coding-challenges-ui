@@ -39,7 +39,7 @@ export default function CongratsPage() {
     setSubmitting(true);
     setError('');
     try {
-      // await api.patch('/api/user/complete/');
+      await api.patch('/api/user/complete/');
       setSubmitted(true);
       const targetUrl = 'https://launchyourcareer.codeplatoon.org/application-2';
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
